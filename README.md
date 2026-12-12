@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Aurora/icon.png" alt="VIMM" width="630">
+</p>
+
 # Vimm360: browse and install from Vimm's Lair on your Xbox 360
 
 Two parts that work together:
