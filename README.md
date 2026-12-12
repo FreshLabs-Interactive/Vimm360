@@ -49,7 +49,7 @@ The PC also converts disc images to **Games on Demand**. Xbox 360 drives use FAT
 
 1. Put `iso2god.exe` (or `iso2god` on Linux/macOS) in `server/VimmBridge/tools/`.
 2. Start it:
-   - Windows: double-click `server/Start-VimmBridge.bat`
+   - Windows: double-click `VimmBridge-win/VimmBridge.exe`
    - Any OS: `dotnet run -c Release --project server/VimmBridge`
 3. The console window prints the address to use on the Xbox, for example:
    ```
@@ -61,9 +61,6 @@ The PC also converts disc images to **Games on Demand**. Xbox 360 drives use FAT
 5. Leave it running. Open `http://localhost:8360` in a browser on the PC to see the status of each download.
 
 **Each download needs you at the PC for a few seconds.** When you pick a game on the Xbox, its Vimm page opens in Edge on the PC. Tick the "human" box if it appears, choose the version or disc, and press **Download**. Leave Edge saving to your normal Downloads folder (if Edge asks where to save each file, save it there). VimmBridge moves the file out of Downloads when it's done, then the Xbox shows the progress and installs it.
-
-**Want a single .exe instead of `dotnet run`?**
-`dotnet publish server/VimmBridge -c Release -r win-x64 --self-contained -o VimmBridge-win` then run `VimmBridge-win\VimmBridge.exe` (copy `iso2god.exe` into `VimmBridge-win\tools\`).
 
 ### 2. Xbox 360: Vimm Browser script
 
@@ -84,7 +81,9 @@ Games on Demand and XBLA titles go to `<drive>\Content\0000000000000000\`. If th
 - **Browse Xbox 360 (Discs) / (Digital / XBLA)** → pick a letter → pick a game. Long letters have *Next page >>*.
 - **Search …** → type at least 3 letters.
 - Picking a game and choosing **Open on PC** opens its Vimm page in your browser on the PC. Choose the version or disc there and press Download.
-- **Download**: the Xbox shows *Waiting for you on the PC*, then how much has downloaded. After that the PC extracts and converts the game. Press **B** any time and choose *Keep downloading on PC*; the download carries on.
+- **Download**: once it starts, choose **Keep using my Xbox** to go back to whatever you were doing (browse, play a game, or close the script), or **Watch progress here** to stay on the progress screen.
+- **Knowing when it's done:** watch the PC. Your browser shows the download finishing, and the VimmBridge window prints `==> READY: <game>` once it's extracted and converted (or `==> FAILED: …`). The status page at `http://localhost:8360` shows the same.
+- When a download is ready, Vimm Browser asks **"Install it now?"** with **OK** or **Not right now**. It asks as soon as you're back in the script, or the next time you open it. *Not right now* leaves the game on the PC; you'll be asked again on your next visit, or install it any time from **Downloads on PC**.
 - **Install**: when it's ready, the Xbox pulls the files over the network and installs them to your chosen drive. If an install gets interrupted, run it again from **Downloads on PC** and it resumes, skipping files already in place.
 - **Downloads on PC**: everything queued, in progress, ready or failed. Install, cancel or delete from there.
 - **Settings**: server address, install drive (HDD or USB), whether to delete the PC copy after installing, and a connection test.
@@ -94,6 +93,8 @@ Multi-disc games list each disc separately. Install each disc; Aurora groups the
 **Speed:** the PC downloads at whatever Vimm allows. The Xbox then pulls files at roughly 5–10 MB/s on wired 100 Mbit Ethernet, so a 7 GB game takes about 15–25 minutes to install. Wired is much faster than Wi-Fi.
 
 ---
+
+**How the download percentage is known:** in Manual mode your browser does the download, so VimmBridge reads the archive's own header as soon as the first bytes arrive. A .7z gives its exact size, and a .zip gives a close estimate. If neither is available (rare), you see how much has downloaded but no percentage.
 
 ## Configuration (`server/VimmBridge/appsettings.json`)
 
@@ -125,39 +126,17 @@ Multi-disc games list each disc separately. Install each disc; Aurora groups the
 | Vimm won't start a second download | Vimm allows one download at a time per connection. Let the current one finish first. |
 | "iso2god wasn't found on the PC" | Put iso2god in `server/VimmBridge/tools/` and restart VimmBridge. The job fails before downloading, so no time is lost. |
 | Game installed but not in Aurora | Add `Content\0000000000000000` as a scan path (setup step 3), then rescan. |
-| An install fails or the script shows an error | Look at the two logs: **`VimmBrowser.log`** in the script's folder on the Xbox (`Hdd1:\Aurora\User\Scripts\Utility\VimmBrowser\`) and **`VimmBridgeData\vimmbridge.log`** on the PC. Each file transfer is logged on both sides. Re-running the install from *Downloads on PC* resumes it. |
+| "Install paused: Aurora is still holding the B button press" | Pressing B on a progress screen can stay "held" for the rest of that script session, and downloads get cut off while it is. Close Vimm Browser and open it again; it offers the install and carries on where it stopped. |
+| An install fails or the script shows an error | Open **`VimmBridgeData\vimmbridge.log`** on the PC, in the VimmBridge folder (VimmBridge prints the full path when it starts). The Xbox script copies its own log there, so it has both sides: every file transfer, every failed attempt with what Aurora returned, and any script error with the exact line. Re-running the install from *Downloads on PC* resumes it. |
 
 ---
 
-**Logs:** the Xbox script writes `VimmBrowser.log` next to itself, and VimmBridge writes `VimmBridgeData/vimmbridge.log`. Script errors are caught and shown with their real message rather than Aurora's generic "error in the script".
+**Logs:**
+- **On the PC (start here):** `VimmBridgeData\vimmbridge.log` in the VimmBridge folder. It holds the server's log plus everything the Xbox script logs.
+- **On the Xbox:** `VimmBrowser.log` next to the script, normally `Hdd1:\Aurora\User\Scripts\Utility\VimmBrowser\`. The error box shows the exact path.
+- **Aurora's own log:** `Game:\Data\Logs\Debug.log` (`Game:` is Aurora's folder, so usually `Hdd1:\Aurora\Data\Logs\`). `Debug.log.last` is the previous session.
 
-## For developers
-
-**Text protocol (PC → Xbox).** Every `/x/` reply is plain text. Line 1 is `OK`, `PENDING<TAB>message` or `ERR<TAB>message`. Records follow, one per line with TAB-separated fields. The last line is always `END`, because Aurora's `Http.Get` can leave stray bytes after the body.
-
-| Endpoint | Returns |
-|---|---|
-| `/x/ping`, `/x/systems` | health check; vault sections |
-| `/x/list?system=&section=&page=` | `id, title, region, version, rating, tag`, plus `MORE` if there is a next page |
-| `/x/search?system=&q=&page=` | same as list |
-| `/x/inspect?id=&system=` | `PENDING` while the PC reads the page, then `TITLE` and `MEDIA index, label, size` |
-| `/x/start?id=&media=&system=` | job id |
-| `/x/job?id=`, `/x/jobs` | `id, state, percent, title, version, message` |
-| `/x/manifest?id=` | `index, CONTENT or GAMES, relative path, size` |
-| `/f/{job}/{index}` | the file (supports Range) |
-| `/x/cancel?id=`, `/x/remove?id=` | |
-
-**Server code** (`server/VimmBridge`):
-- `VimmCatalog.cs`: list and search fetching and parsing
-- `ManualDownload.cs`: opens pages in your browser, watches the Downloads folder
-- `BrowserSession.cs`: Automated mode (Playwright)
-- `Packager.cs`: extraction, ISO→GOD, STFS placement
-- `JobManager.cs`: queue and persistence
-- `Program.cs`: endpoints
-
-**Tests:** `dotnet test server` runs parser tests against real pages saved from vimm.net (`VimmBridge.Tests/Fixtures`). If Vimm changes its HTML, re-save a page there and the tests show what broke.
-
-**What was tested:** the parsers against live vimm.net pages, the Downloads-folder watcher (Edge/Chrome `.crdownload` files, Firefox's `.part` placeholder, files already in the folder, unrelated downloads), and the full flow end to end in both modes. That end-to-end run used a local mock of Vimm's game page, which included a human-check step, the download form and the acknowledgement step, plus a stand-in `iso2god` and a mock of Aurora's Lua API running the real `Main.lua`. It covered browse, search, paging, version choice, download, both extractors, GOD and XBLA placement, install to HDD and USB, resuming an install, cancelling, error messages and restart persistence. It has not yet run on a physical Xbox or against Vimm's real game pages, so the first real run is the one to watch.
+Script errors are caught and shown with their real message rather than Aurora's generic "error in the script".
 
 ---
 
