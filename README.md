@@ -36,9 +36,9 @@ The PC also converts disc images to **Games on Demand**. Xbox 360 drives use FAT
 
 ### 1. PC: VimmBridge
 
-1. Put `iso2god.exe` (or `iso2god` on Linux/macOS) in `VimmBridge/tools/`.
+1. Put `iso2god.exe` in `VimmBridge/tools/`.
 2. Start it:
-   - Windows: double-click `VimmBridge/VimmBridge.exe`
+   - Double-click `VimmBridge/VimmBridge.exe`
 3. The console window prints the address to use on the Xbox, for example:
    ```
    VimmBridge is running. Enter one of these in the Xbox script's Settings > Server address:
