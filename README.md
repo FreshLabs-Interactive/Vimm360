@@ -7,17 +7,6 @@ Two parts that work together:
 | **Vimm Browser** | Xbox 360 (Aurora utility script, Lua) | Browse by letter, search, pick a version or disc, watch progress, install |
 | **VimmBridge** | A PC on the same network (C# / .NET 8) | Talks to vimm.net, downloads, unpacks, converts discs to Games on Demand, serves the files to the Xbox |
 
-```
- Xbox 360 (Aurora)                 PC: VimmBridge                         vimm.net
- ───────────────────               ─────────────────────────              ─────────
- Vimm Browser script  ──LAN http──▶ lists / search (HttpClient)  ──https──▶ Vault lists
-                                    opens the game page in YOUR   ──https──▶ game page:
-                                    browser; picks the file up               you tick the check
-                                    from your Downloads folder               and press Download
-                                    7z extract → iso2god → GOD
- installs files      ◀──LAN http── /f/{job}/{n}  (finished files)
- to Content\0000000000000000\
-```
 
 ### Why a PC is involved
 
