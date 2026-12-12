@@ -4,8 +4,8 @@ Two parts that work together:
 
 | Part | Runs on | What it does |
 |---|---|---|
-| **Vimm Browser** (`xbox/VimmBrowser`) | Xbox 360 (Aurora utility script, Lua) | Browse by letter, search, pick a version or disc, watch progress, install |
-| **VimmBridge** (`server/VimmBridge`) | A PC on the same network (C# / .NET 8) | Talks to vimm.net, downloads, unpacks, converts discs to Games on Demand, serves the files to the Xbox |
+| **Vimm Browser** | Xbox 360 (Aurora utility script, Lua) | Browse by letter, search, pick a version or disc, watch progress, install |
+| **VimmBridge** | A PC on the same network (C# / .NET 8) | Talks to vimm.net, downloads, unpacks, converts discs to Games on Demand, serves the files to the Xbox |
 
 ```
  Xbox 360 (Aurora)                 PC: VimmBridge                         vimm.net
@@ -47,10 +47,9 @@ The PC also converts disc images to **Games on Demand**. Xbox 360 drives use FAT
 
 ### 1. PC: VimmBridge
 
-1. Put `iso2god.exe` (or `iso2god` on Linux/macOS) in `server/VimmBridge/tools/`.
+1. Put `iso2god.exe` (or `iso2god` on Linux/macOS) in `VimmBridge/tools/`.
 2. Start it:
-   - Windows: double-click `VimmBridge-win/VimmBridge.exe`
-   - Any OS: `dotnet run -c Release --project server/VimmBridge`
+   - Windows: double-click `VimmBridge/VimmBridge.exe`
 3. The console window prints the address to use on the Xbox, for example:
    ```
    VimmBridge is running. Enter one of these in the Xbox script's Settings > Server address:
