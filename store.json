@@ -1,0 +1,11 @@
+{
+  "name": "Vimm360",
+  "tagline": "A fast, clean launcher for your homebrew apps.",
+  "description": "Browse Vimm's Lair and install Xbox 360 games, via the VimmBridge app on your PC.v",
+  "category": "Utility",
+  "icon": "xbox/VimmBrowser/icon.png",
+  "banner": "xbox/VimmBrowser/icon.png",
+  "requirements": ["RGH / JTAG or BadUpdate", "Aurora or FreeStyle Dash"],
+  "featured": false,
+  "download": ".zip"
+}
