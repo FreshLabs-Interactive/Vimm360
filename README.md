@@ -1,23 +1,16 @@
+<p align="center">
+  <img src="xbox/VimmBrowser/icon.png" alt="VIMM" width="240">   
+</p>
+
 # Vimm360: browse and install from Vimm's Lair on your Xbox 360
 
 Two parts that work together:
 
 | Part | Runs on | What it does |
 |---|---|---|
-| **Vimm Browser** (`xbox/VimmBrowser`) | Xbox 360 (Aurora utility script, Lua) | Browse by letter, search, pick a version or disc, watch progress, install |
-| **VimmBridge** (`server/VimmBridge`) | A PC on the same network (C# / .NET 8) | Talks to vimm.net, downloads, unpacks, converts discs to Games on Demand, serves the files to the Xbox |
+| **Vimm Browser** | Xbox 360 (Aurora utility script, Lua) | Browse by letter, search, pick a version or disc, watch progress, install |
+| **VimmBridge** | A PC on the same network (C# / .NET 8) | Talks to vimm.net, downloads, unpacks, converts discs to Games on Demand, serves the files to the Xbox |
 
-```
- Xbox 360 (Aurora)                 PC: VimmBridge                         vimm.net
- ───────────────────               ─────────────────────────              ─────────
- Vimm Browser script  ──LAN http──▶ lists / search (HttpClient)  ──https──▶ Vault lists
-                                    opens the game page in YOUR   ──https──▶ game page:
-                                    browser; picks the file up               you tick the check
-                                    from your Downloads folder               and press Download
-                                    7z extract → iso2god → GOD
- installs files      ◀──LAN http── /f/{job}/{n}  (finished files)
- to Content\0000000000000000\
-```
 
 ### Why a PC is involved
 
@@ -47,10 +40,9 @@ The PC also converts disc images to **Games on Demand**. Xbox 360 drives use FAT
 
 ### 1. PC: VimmBridge
 
-1. Put `iso2god.exe` (or `iso2god` on Linux/macOS) in `server/VimmBridge/tools/`.
+1. Put `iso2god.exe` in `VimmBridge/tools/`.
 2. Start it:
-   - Windows: double-click `server/Start-VimmBridge.bat`
-   - Any OS: `dotnet run -c Release --project server/VimmBridge`
+   - Double-click `VimmBridge/VimmBridge.exe`
 3. The console window prints the address to use on the Xbox, for example:
    ```
    VimmBridge is running. Enter one of these in the Xbox script's Settings > Server address:
@@ -61,9 +53,6 @@ The PC also converts disc images to **Games on Demand**. Xbox 360 drives use FAT
 5. Leave it running. Open `http://localhost:8360` in a browser on the PC to see the status of each download.
 
 **Each download needs you at the PC for a few seconds.** When you pick a game on the Xbox, its Vimm page opens in Edge on the PC. Tick the "human" box if it appears, choose the version or disc, and press **Download**. Leave Edge saving to your normal Downloads folder (if Edge asks where to save each file, save it there). VimmBridge moves the file out of Downloads when it's done, then the Xbox shows the progress and installs it.
-
-**Want a single .exe instead of `dotnet run`?**
-`dotnet publish server/VimmBridge -c Release -r win-x64 --self-contained -o VimmBridge-win` then run `VimmBridge-win\VimmBridge.exe` (copy `iso2god.exe` into `VimmBridge-win\tools\`).
 
 ### 2. Xbox 360: Vimm Browser script
 
@@ -153,33 +142,7 @@ If an original Xbox game doesn't show up in Aurora after installing, check that 
 
 Script errors are caught and shown with their real message rather than Aurora's generic "error in the script".
 
-## For developers
-
-**Text protocol (PC → Xbox).** Every `/x/` reply is plain text. Line 1 is `OK`, `PENDING<TAB>message` or `ERR<TAB>message`. Records follow, one per line with TAB-separated fields. The last line is always `END`, because Aurora's `Http.Get` can leave stray bytes after the body.
-
-| Endpoint | Returns |
-|---|---|
-| `/x/ping`, `/x/systems` | health check; vault sections |
-| `/x/list?system=&section=&page=` | `id, title, region, version, rating, tag`, plus `MORE` if there is a next page |
-| `/x/search?system=&q=&page=` | same as list |
-| `/x/inspect?id=&system=` | `PENDING` while the PC reads the page, then `TITLE` and `MEDIA index, label, size` |
-| `/x/start?id=&media=&system=` | job id |
-| `/x/job?id=`, `/x/jobs` | `id, state, percent, title, version, message` |
-| `/x/manifest?id=` | `index, CONTENT or GAMES, relative path, size` |
-| `/f/{job}/{index}` | the file (supports Range) |
-| `/x/cancel?id=`, `/x/remove?id=` | |
-
-**Server code** (`server/VimmBridge`):
-- `VimmCatalog.cs`: list and search fetching and parsing
-- `ManualDownload.cs`: opens pages in your browser, watches the Downloads folder
-- `BrowserSession.cs`: Automated mode (Playwright)
-- `Packager.cs`: extraction, ISO→GOD, STFS placement
-- `JobManager.cs`: queue and persistence
-- `Program.cs`: endpoints
-
-**Tests:** `dotnet test server` runs parser tests against real pages saved from vimm.net (`VimmBridge.Tests/Fixtures`). If Vimm changes its HTML, re-save a page there and the tests show what broke.
-
-**What was tested:** the parsers against live vimm.net pages, the Downloads-folder watcher (Edge/Chrome `.crdownload` files, Firefox's `.part` placeholder, files already in the folder, unrelated downloads), and the full flow end to end in both modes. That end-to-end run used a local mock of Vimm's game page, which included a human-check step, the download form and the acknowledgement step, plus a stand-in `iso2god` and a mock of Aurora's Lua API running the real `Main.lua`. It covered browse, search, paging, version choice, download, both extractors, GOD and XBLA placement, install to HDD and USB, resuming an install, cancelling, error messages and restart persistence. It has not yet run on a physical Xbox or against Vimm's real game pages, so the first real run is the one to watch.
+Script errors are caught and shown with their real message rather than Aurora's generic "error in the script".
 
 ---
 

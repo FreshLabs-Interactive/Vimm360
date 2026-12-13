@@ -1,0 +1,7 @@
+{
+  "icon": "xbox/VimmBrowser/icon.png",
+  "banner": "xbox/VimmBrowser/icon.png",
+  "requirements": ["RGH / JTAG or BadUpdate", "Aurora or FreeStyle Dash"],
+  "featured": false,
+  "download": ".zip"
+}
