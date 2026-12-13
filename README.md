@@ -40,9 +40,9 @@ The PC also converts disc images to **Games on Demand**. Xbox 360 drives use FAT
 
 ### 1. PC: VimmBridge
 
-1. Put `iso2god.exe` in `VimmBridge/tools/`.
+1. Put `iso2god.exe` in `VimmBridge-win/tools/`.
 2. Start it:
-   - Double-click `VimmBridge/VimmBridge.exe`
+   - Double-click `VimmBridge-win/VimmBridge.exe` or the provided shortcut .lnk file.
 3. The console window prints the address to use on the Xbox, for example:
    ```
    VimmBridge is running. Enter one of these in the Xbox script's Settings > Server address:
@@ -88,6 +88,8 @@ They work the same way: browse **Original Xbox**, download on the PC, install fr
 
 To actually play them, the console needs a one-time setup that Vimm Browser can't do for you:
 
+My **Xefu Spoof** Aurora script will help you out after you install the (xefu) compatibility files.
+
 - **The original Xbox emulator** has to be on the hard drive's backward-compatibility partition. Microsoft only puts it there when it formats a drive at the factory, so a replacement or custom HDD usually doesn't have it. Tools such as FATXplorer can restore it.
 - **Games Microsoft never approved** for backward compatibility need the "hacked" compatibility files, which remove Microsoft's whitelist. Officially supported games work with the normal emulator.
 - **Not every game runs well.** ConsoleMods keeps a community compatibility list: https://consolemods.org/wiki/Xbox_360:Original_Xbox_Games_Compatibility_List
@@ -100,7 +102,7 @@ If an original Xbox game doesn't show up in Aurora after installing, check that 
 
 **How the download percentage is known:** in Manual mode your browser does the download, so VimmBridge reads the archive's own header as soon as the first bytes arrive. A .7z gives its exact size, and a .zip gives a close estimate. If neither is available (rare), you see how much has downloaded but no percentage.
 
-## Configuration (`server/VimmBridge/appsettings.json`)
+## Configuration (`VimmBridge-win/appsettings.json`)
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -128,7 +130,7 @@ If an original Xbox game doesn't show up in Aurora after installing, check that 
 | Xbox stuck on "Waiting for you on the PC" after the download finished | Your browser saves somewhere other than your Downloads folder. Set `Browser.DownloadsFolder` to that folder. Only .7z, .zip, .rar and .iso files are picked up. |
 | The game page didn't open on the PC | Check `Browser.OpenWith` (`msedge` needs Edge installed), or set it to `""` for your default browser. |
 | Vimm won't start a second download | Vimm allows one download at a time per connection. Let the current one finish first. |
-| "iso2god wasn't found on the PC" | Put iso2god in `server/VimmBridge/tools/` and restart VimmBridge. The job fails before downloading, so no time is lost. |
+| "iso2god wasn't found on the PC" | Put iso2god in `VimmBridge-win/tools/` and restart VimmBridge. The job fails before downloading, so no time is lost. |
 | Game installed but not in Aurora | Add `Content\0000000000000000` as a scan path (setup step 3), then rescan. |
 | "Install paused: Aurora is still holding the B button press" | Pressing B on a progress screen can stay "held" for the rest of that script session, and downloads get cut off while it is. Close Vimm Browser and open it again; it offers the install and carries on where it stopped. |
 | An install fails or the script shows an error | Open **`VimmBridgeData\vimmbridge.log`** on the PC, in the VimmBridge folder (VimmBridge prints the full path when it starts). The Xbox script copies its own log there, so it has both sides: every file transfer, every failed attempt with what Aurora returned, and any script error with the exact line. Re-running the install from *Downloads on PC* resumes it. |
@@ -140,7 +142,6 @@ If an original Xbox game doesn't show up in Aurora after installing, check that 
 - **On the Xbox:** `VimmBrowser.log` next to the script, normally `Hdd1:\Aurora\User\Scripts\Utility\VimmBrowser\`. The error box shows the exact path.
 - **Aurora's own log:** `Game:\Data\Logs\Debug.log` (`Game:` is Aurora's folder, so usually `Hdd1:\Aurora\Data\Logs\`). `Debug.log.last` is the previous session.
 
-Script errors are caught and shown with their real message rather than Aurora's generic "error in the script".
 
 Script errors are caught and shown with their real message rather than Aurora's generic "error in the script".
 
