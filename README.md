@@ -88,7 +88,7 @@ They work the same way: browse **Original Xbox**, download on the PC, install fr
 
 To actually play them, the console needs a one-time setup that Vimm Browser can't do for you:
 
-My **Xefu Spoof** Aurora script will help you out after you install the (xefu) compatibility files.
+My **Xefu Spoof** Aurora script [Xefu Spoof]([https://www.7-zip.org](https://github.com/FreshLabs-Interactive/XefuSpoof/releases/download/v1.0/XefuSpoofv1.0.zip))  will help you out after you install the (xefu) compatibility files.
 
 - **The original Xbox emulator** has to be on the hard drive's backward-compatibility partition. Microsoft only puts it there when it formats a drive at the factory, so a replacement or custom HDD usually doesn't have it. Tools such as FATXplorer can restore it.
 - **Games Microsoft never approved** for backward compatibility need the "hacked" compatibility files, which remove Microsoft's whitelist. Officially supported games work with the normal emulator.
