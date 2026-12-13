@@ -2,7 +2,7 @@
   <img src="xbox/VimmBrowser/icon.png" alt="VIMM" width="240">   
 </p>
 
-# Vimm360: browse and install from Vimm's Lair on your Xbox 360
+# Vimm360: browse and install OG Xbox and Xbox 360 games from Vimm's Lair on your RGH Xbox 360.
 
 Two parts that work together:
 
