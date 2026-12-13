@@ -1,0 +1,44 @@
+2026-12-13 07:46:56 INFO Xbox: Xbox script: Vimm Browser 5 started (Lua: Lua 5.3)
+2026-12-13 07:46:56 INFO Xbox: /x/systems?_=1 -> HTTP 200
+2026-12-13 07:47:06 INFO Xbox: /x/list?system=Xbox&section=D&page=1&_=4 -> HTTP 200
+2026-12-13 07:47:14 INFO JobManager: Queued Dave Mirra Freestyle BMX 2 (Version chosen on the PC) as job d4efe948
+2026-12-13 07:47:14 INFO Xbox: /x/start?id=15321&media=-1&system=Xbox&title=Dave%20Mirra%20Freestyle%20BMX%202&_=7 -> HTTP 200
+2026-12-13 07:47:14 INFO JobManager: Opened Dave Mirra Freestyle BMX 2 in the browser; watching C:\Users\jfres\Downloads for the download
+2026-12-13 07:50:38 INFO JobManager: Picked up Dave Mirra Freestyle BMX 2 (USA).7z for job d4efe948
+2026-12-13 07:50:38 INFO Packager: Extracting with C:\Program Files\7-Zip\7z.exe
+2026-12-13 07:50:48 INFO Packager: iso2god: extracting ISO metadata
+2026-12-13 07:50:48 INFO Packager: iso2god: Title ID: 41430001
+2026-12-13 07:50:48 INFO Packager: iso2god:     Name: Dave MIrras Freestyle BMX 2
+2026-12-13 07:50:48 INFO Packager: iso2god:     Type: Xbox Original
+2026-12-13 07:50:48 INFO Packager: iso2god: clearing data directory
+2026-12-13 07:50:48 INFO Packager: iso2god: writing part files:  0/6
+2026-12-13 07:50:48 INFO Packager: iso2god: writing part files:  1/6
+2026-12-13 07:50:49 INFO Packager: iso2god: writing part files:  2/6
+2026-12-13 07:50:49 INFO Packager: iso2god: writing part files:  3/6
+2026-12-13 07:50:49 INFO Packager: iso2god: writing part files:  4/6
+2026-12-13 07:50:49 INFO Packager: iso2god: writing part files:  5/6
+2026-12-13 07:50:49 INFO Packager: iso2god: writing part files:  6/6
+2026-12-13 07:50:49 INFO Packager: iso2god: calculating MHT hash chain
+2026-12-13 07:50:49 INFO Packager: iso2god: writing con header
+2026-12-13 07:50:49 INFO Packager: iso2god: done
+2026-12-13 07:50:49 INFO JobManager: Job d4efe948 ready: Dave Mirra Freestyle BMX 2
+2026-12-13 07:50:50 INFO Xbox: /x/manifest?id=d4efe948&_=105 -> HTTP 200
+2026-12-13 07:52:04 INFO Xbox: Xbox script: Installing Dave Mirra Freestyle BMX 2 (job d4efe948): 7 file(s), 850.3 MB, to Hdd1:. B-press flag set: false
+2026-12-13 07:52:04 INFO Xbox: File /f/d4efe948/0 -> HTTP 200, 44 KB, 0.0s
+2026-12-13 07:52:04 INFO Xbox: Xbox script: File 1 of 7 installed: 41430001\00005000\41430001
+2026-12-13 07:53:34 INFO Xbox: File /f/d4efe948/1 -> HTTP 200, 162.6 MB, 90.6s
+2026-12-13 07:53:35 INFO Xbox: Xbox script: File 2 of 7 installed: 41430001\00005000\41430001.data\Data0000
+2026-12-13 07:54:58 INFO Xbox: File /f/d4efe948/2 -> HTTP 200, 162.6 MB, 83.4s
+2026-12-13 07:54:58 INFO Xbox: Xbox script: File 3 of 7 installed: 41430001\00005000\41430001.data\Data0001
+2026-12-13 07:56:22 INFO Xbox: File /f/d4efe948/3 -> HTTP 200, 162.6 MB, 84.2s
+2026-12-13 07:56:22 INFO Xbox: Xbox script: File 4 of 7 installed: 41430001\00005000\41430001.data\Data0002
+2026-12-13 07:57:45 INFO Xbox: File /f/d4efe948/4 -> HTTP 200, 162.6 MB, 82.8s
+2026-12-13 07:57:45 INFO Xbox: Xbox script: File 5 of 7 installed: 41430001\00005000\41430001.data\Data0003
+2026-12-13 07:59:08 INFO Xbox: File /f/d4efe948/5 -> HTTP 200, 162.6 MB, 82.7s
+2026-12-13 07:59:08 INFO Xbox: Xbox script: File 6 of 7 installed: 41430001\00005000\41430001.data\Data0004
+2026-12-13 07:59:27 INFO Xbox: File /f/d4efe948/6 -> HTTP 200, 37.5 MB, 18.9s
+2026-12-13 07:59:27 INFO Xbox: Xbox script: File 7 of 7 installed: 41430001\00005000\41430001.data\Data0005
+2026-12-13 07:59:27 INFO Xbox: Xbox script: Install complete: Dave Mirra Freestyle BMX 2
+2026-12-13 07:59:27 INFO Xbox: /x/remove?id=d4efe948&_=106 -> HTTP 200
+2026-12-13 07:59:34 INFO Xbox: /x/list?system=Xbox&section=D&page=1&_=107 -> HTTP 200
+2026-12-13 07:59:38 INFO Xbox: Xbox script: Vimm Browser closed

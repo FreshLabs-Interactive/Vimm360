@@ -37,7 +37,7 @@ The PC also converts disc images to **Games on Demand**. Xbox 360 drives use FAT
 **PC** (Windows, macOS or Linux):
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 - **Microsoft Edge** (the default in `appsettings.json`), or any browser: set `Browser.OpenWith` to `chrome`, or leave it empty for your default browser.
-- **iso2god** from https://github.com/iliazeus/iso2god-rs/releases. Needed for disc games; XBLA/digital games don't need it.
+- **iso2god** from https://github.com/iliazeus/iso2god-rs/releases. Needed for disc games (Xbox 360 and original Xbox); XBLA/digital games don't need it.
 - *Optional:* [7-Zip](https://www.7-zip.org). Much faster for multi-GB archives; without it a built-in extractor is used.
 - Free disk space of roughly 2–3× the largest game you'll download (archive + ISO + converted output; intermediates are deleted afterwards).
 
@@ -81,19 +81,35 @@ Games on Demand and XBLA titles go to `<drive>\Content\0000000000000000\`. If th
 
 ## Using it
 
-- **Browse Xbox 360 (Discs) / (Digital / XBLA)** → pick a letter → pick a game. Long letters have *Next page >>*.
+- **Browse Xbox 360 (Discs) / (Digital / XBLA) / Original Xbox** → pick a letter → pick a game. Long letters have *Next page >>*.
 - **Search …** → type at least 3 letters.
 - Picking a game and choosing **Open on PC** opens its Vimm page in your browser on the PC. Choose the version or disc there and press Download.
-- **Download**: the Xbox shows *Waiting for you on the PC*, then how much has downloaded. After that the PC extracts and converts the game. Press **B** any time and choose *Keep downloading on PC*; the download carries on.
+- **Download**: once it starts, choose **Keep using my Xbox** to go back to whatever you were doing (browse, play a game, or close the script), or **Watch progress here** to stay on the progress screen.
+- **Knowing when it's done:** watch the PC. Your browser shows the download finishing, and the VimmBridge window prints `==> READY: <game>` once it's extracted and converted (or `==> FAILED: …`). The status page at `http://localhost:8360` shows the same.
+- When a download is ready, Vimm Browser asks **"Install it now?"** with **OK** or **Not right now**. It asks as soon as you're back in the script, or the next time you open it. *Not right now* leaves the game on the PC; you'll be asked again on your next visit, or install it any time from **Downloads on PC**.
 - **Install**: when it's ready, the Xbox pulls the files over the network and installs them to your chosen drive. If an install gets interrupted, run it again from **Downloads on PC** and it resumes, skipping files already in place.
 - **Downloads on PC**: everything queued, in progress, ready or failed. Install, cancel or delete from there.
 - **Settings**: server address, install drive (HDD or USB), whether to delete the PC copy after installing, and a connection test.
 
 Multi-disc games list each disc separately. Install each disc; Aurora groups them.
 
+### Original Xbox games
+
+They work the same way: browse **Original Xbox**, download on the PC, install from the Xbox. iso2god turns the disc image (a full disc image or a trimmed XISO) into the Games on Demand format the 360 uses for original Xbox games, and the Xbox installs it to `Content\0000000000000000\<TitleID>\00005000\`.
+
+To actually play them, the console needs a one-time setup that Vimm Browser can't do for you:
+
+- **The original Xbox emulator** has to be on the hard drive's backward-compatibility partition. Microsoft only puts it there when it formats a drive at the factory, so a replacement or custom HDD usually doesn't have it. Tools such as FATXplorer can restore it.
+- **Games Microsoft never approved** for backward compatibility need the "hacked" compatibility files, which remove Microsoft's whitelist. Officially supported games work with the normal emulator.
+- **Not every game runs well.** ConsoleMods keeps a community compatibility list: https://consolemods.org/wiki/Xbox_360:Original_Xbox_Games_Compatibility_List
+
+If an original Xbox game doesn't show up in Aurora after installing, check that `Content\0000000000000000` is one of Aurora's scan paths, as for 360 games.
+
 **Speed:** the PC downloads at whatever Vimm allows. The Xbox then pulls files at roughly 5–10 MB/s on wired 100 Mbit Ethernet, so a 7 GB game takes about 15–25 minutes to install. Wired is much faster than Wi-Fi.
 
 ---
+
+**How the download percentage is known:** in Manual mode your browser does the download, so VimmBridge reads the archive's own header as soon as the first bytes arrive. A .7z gives its exact size, and a .zip gives a close estimate. If neither is available (rare), you see how much has downloaded but no percentage.
 
 ## Configuration (`server/VimmBridge/appsettings.json`)
 
@@ -106,7 +122,7 @@ Multi-disc games list each disc separately. Install each disc; Aurora groups the
 | `TrimIso` | `true` | Pass `--trim` to iso2god (smaller install, same game) |
 | `KeepOriginalDownload` | `false` | Keep the .7z/.iso on the PC after converting |
 | `ListCacheMinutes` | `30` | How long Vimm list/search pages are cached |
-| `Systems` | Xbox360, X360-D | Which Vault sections appear on the Xbox |
+| `Systems` | Xbox360, X360-D, Xbox | Which Vault sections appear on the Xbox |
 | `Browser.Mode` | `Manual` | `Manual`: pages open in your browser and you press Download. `Automated`: VimmBridge drives a browser itself, which Cloudflare usually rejects on Vimm |
 | `Browser.OpenWith` | `msedge` | Browser for game pages: `msedge`, `chrome`, a full path, or `""` for your default browser |
 | `Browser.DownloadsFolder` | *(your Downloads)* | Where your browser saves files, if you changed it |
@@ -125,11 +141,17 @@ Multi-disc games list each disc separately. Install each disc; Aurora groups the
 | Vimm won't start a second download | Vimm allows one download at a time per connection. Let the current one finish first. |
 | "iso2god wasn't found on the PC" | Put iso2god in `server/VimmBridge/tools/` and restart VimmBridge. The job fails before downloading, so no time is lost. |
 | Game installed but not in Aurora | Add `Content\0000000000000000` as a scan path (setup step 3), then rescan. |
-| An install fails or the script shows an error | Look at the two logs: **`VimmBrowser.log`** in the script's folder on the Xbox (`Hdd1:\Aurora\User\Scripts\Utility\VimmBrowser\`) and **`VimmBridgeData\vimmbridge.log`** on the PC. Each file transfer is logged on both sides. Re-running the install from *Downloads on PC* resumes it. |
+| "Install paused: Aurora is still holding the B button press" | Pressing B on a progress screen can stay "held" for the rest of that script session, and downloads get cut off while it is. Close Vimm Browser and open it again; it offers the install and carries on where it stopped. |
+| An install fails or the script shows an error | Open **`VimmBridgeData\vimmbridge.log`** on the PC, in the VimmBridge folder (VimmBridge prints the full path when it starts). The Xbox script copies its own log there, so it has both sides: every file transfer, every failed attempt with what Aurora returned, and any script error with the exact line. Re-running the install from *Downloads on PC* resumes it. |
 
 ---
 
-**Logs:** the Xbox script writes `VimmBrowser.log` next to itself, and VimmBridge writes `VimmBridgeData/vimmbridge.log`. Script errors are caught and shown with their real message rather than Aurora's generic "error in the script".
+**Logs:**
+- **On the PC (start here):** `VimmBridgeData\vimmbridge.log` in the VimmBridge folder. It holds the server's log plus everything the Xbox script logs.
+- **On the Xbox:** `VimmBrowser.log` next to the script, normally `Hdd1:\Aurora\User\Scripts\Utility\VimmBrowser\`. The error box shows the exact path.
+- **Aurora's own log:** `Game:\Data\Logs\Debug.log` (`Game:` is Aurora's folder, so usually `Hdd1:\Aurora\Data\Logs\`). `Debug.log.last` is the previous session.
+
+Script errors are caught and shown with their real message rather than Aurora's generic "error in the script".
 
 ## For developers
 

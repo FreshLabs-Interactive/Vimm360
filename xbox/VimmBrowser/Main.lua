@@ -1,5 +1,5 @@
 scriptTitle = "Vimm Browser"
-scriptAuthor = "VimmBridge"
+scriptAuthor = "FreshLabs Interactive"
 scriptVersion = 1
 scriptDescription = "Browse Vimm's Lair and install Xbox 360 games, via the VimmBridge app on your PC."
 scriptIcon = "icon.png"
@@ -54,12 +54,10 @@ local function split(s, sep)
 	end
 end
 
+-- Aurora documents both Thread.Sleep and wait(); use whichever this build really has.
 local function sleep(ms)
-	if Thread ~= nil and Thread.Sleep ~= nil then
-		Thread.Sleep(ms)
-	elseif wait ~= nil then
-		wait(ms)
-	end
+	if Thread ~= nil and type(Thread.Sleep) == "function" and pcall(Thread.Sleep, ms) then return end
+	if type(wait) == "function" then pcall(wait, ms) end
 end
 
 local function formatSize(bytes)
@@ -80,15 +78,51 @@ local function percent(done, total)
 	return p
 end
 
--- A log next to the script (VimmBrowser.log). If something goes wrong on the console,
--- this file says exactly what happened.
+local function urlEncode(s)
+	if Http ~= nil and Http.UrlEncode ~= nil then
+		return Http.UrlEncode(s)
+	end
+	return (string.gsub(s, "[^%w%-%._~]", function(c) return string.format("%%%02X", string.byte(c)) end))
+end
+
+-- The log goes to two places:
+--   * VimmBrowser.log next to this script on the Xbox
+--   * the PC, into VimmBridgeData\vimmbridge.log, which is much easier to get at
+-- Nothing in here may ever raise an error itself.
 local LOG_FILE = "VimmBrowser.log"
 local logLines = {}
 
+local function logPath()
+	local ok, base = pcall(Script.GetBasePath)
+	if ok and type(base) == "string" then return base .. LOG_FILE end
+	return LOG_FILE
+end
+
+local function timestamp()
+	-- Aurora may not include Lua's "os" library, so never depend on it.
+	local ok, t = pcall(function() return os.date("%H:%M:%S") end)
+	if ok and type(t) == "string" then return t .. "  " end
+	return ""
+end
+
+local function writeLogFile()
+	local data = table.concat(logLines, "\r\n") .. "\r\n"
+	local ok, written = pcall(FileSystem.WriteFile, logPath(), data)
+	if ok and written ~= false then return end
+	pcall(function()
+		local f = io.open(logPath(), "wb")
+		if f then f:write(data) f:close() end
+	end)
+end
+
 local function log(text)
-	table.insert(logLines, os.date("%H:%M:%S") .. "  " .. tostring(text))
+	local line = tostring(text)
+	table.insert(logLines, timestamp() .. line)
 	while #logLines > 400 do table.remove(logLines, 1) end
-	pcall(FileSystem.WriteFile, Script.GetBasePath() .. LOG_FILE, table.concat(logLines, "\r\n") .. "\r\n")
+	writeLogFile()
+	if cfg.server ~= "" then
+		pcall(Http.Get, "http://" .. cfg.server .. "/x/log?m=" .. urlEncode(string.sub(line, 1, 800)))
+	end
 end
 
 -- Aurora's "canceled" flag can stay set for the rest of the script run after you press B
@@ -104,6 +138,18 @@ local function canceled()
 		log("B pressed (cancel)")
 		return true
 	end
+	return false
+end
+
+-- Asks Aurora to rescan its game list when the script closes. Aurora's own scripts call
+-- Script.RefreshListOnExit; its wiki says Script.SetRefreshListOnExit, which some builds
+-- don't have. Try both and never let this fail: the game is already installed by now.
+local function refreshGameListOnExit()
+	for _, name in ipairs({ "RefreshListOnExit", "SetRefreshListOnExit" }) do
+		local fn = Script[name]
+		if type(fn) == "function" and pcall(fn, true) then return true end
+	end
+	log("Couldn't ask Aurora to refresh its game list; it will show the game after its next scan.")
 	return false
 end
 
@@ -125,13 +171,6 @@ local function popup(title, emptyText, items)
 	local r = Script.ShowPopupList(title, emptyText, items)
 	if r == nil or r.Canceled or r.Selected == nil then return nil end
 	return r.Selected.Key
-end
-
-local function urlEncode(s)
-	if Http ~= nil and Http.UrlEncode ~= nil then
-		return Http.UrlEncode(s)
-	end
-	return (string.gsub(s, "[^%w%-%._~]", function(c) return string.format("%%%02X", string.byte(c)) end))
 end
 
 -- ---------------------------------------------------------------------------
@@ -250,7 +289,7 @@ local function dirOf(path)
 	return string.match(path, "^(.*\\)[^\\]*$") or path
 end
 
-local function installJob(jobId, title)
+local function installJob(jobId, title, alreadyConfirmed)
 	local root = driveRoot()
 	if not FileSystem.FileExists(root) then
 		message("Install", "The drive " .. cfg.drive .. " isn't connected.\n\nPick another drive in Settings.")
@@ -277,18 +316,33 @@ local function installJob(jobId, title)
 		return false
 	end
 
-	if not confirm("Install " .. title,
+	if not alreadyConfirmed and not confirm("Install " .. title,
 		string.format("%d file(s), %s\n\nInstall to %s now?", #files, formatSize(all), cfg.drive),
 		"Install", "Cancel") then
 		return false
 	end
 
-	log(string.format("Installing %s (job %s): %d file(s), %s, to %s", title, jobId, #files, formatSize(all), cfg.drive))
+	log(string.format("Installing %s (job %s): %d file(s), %s, to %s. B-press flag set: %s",
+		title, jobId, #files, formatSize(all), cfg.drive, tostring(Script.IsCanceled())))
+	-- Start from an empty temp folder: a leftover from an interrupted install must not get in the way.
+	pcall(FileSystem.DeleteDirectory, Script.GetBasePath() .. DOWNLOADS_REL)
 	Script.CreateDirectory(DOWNLOADS_REL)
-	local tmpRel = DOWNLOADS_REL .. "\\vimm.part"
 	local base = 0
 
-	-- Downloads one file to the temp file and checks its size. Returns tmpAbs or nil, reason.
+	-- What Aurora handed back for a download, for the log.
+	local function describe(dl)
+		if type(dl) ~= "table" then return tostring(dl) end
+		local parts = {}
+		for k, v in pairs(dl) do
+			if type(v) ~= "table" and type(v) ~= "function" and k ~= "OutputData" then
+				table.insert(parts, tostring(k) .. "=" .. tostring(v))
+			end
+		end
+		return "{" .. table.concat(parts, ", ") .. "}"
+	end
+
+	-- Downloads one file to its own new temp file (as Aurora's own Homebrew Store does) and
+	-- checks its size. Returns the temp file's full path, or nil and a reason.
 	local function fetch(i, f)
 		local url = "http://" .. cfg.server .. "/f/" .. jobId .. "/" .. f.index
 		local reason = ""
@@ -297,22 +351,24 @@ local function installJob(jobId, title)
 				Script.SetStatus(string.format("Retrying file %d of %d (attempt %d of 3)...", i, #files, attempt))
 				sleep(3000)
 			end
+			local tmpRel = DOWNLOADS_REL .. "\\" .. string.format("v%s-%s-%d.tmp", jobId, f.index, attempt)
 			local ok, dl = pcall(function()
 				if Http.GetEx ~= nil then return Http.GetEx(url, VimmHttpProgress, tmpRel) end
 				return Http.Get(url, tmpRel)
 			end)
-			local tmpAbs = (ok and dl ~= nil and dl.OutputPath) or (Script.GetBasePath() .. tmpRel)
+			local tmpAbs = (ok and type(dl) == "table" and dl.OutputPath) or (Script.GetBasePath() .. tmpRel)
 			if not ok then
 				reason = "download error: " .. tostring(dl)
-			elseif dl == nil or dl.Success ~= true then
-				reason = "the PC didn't send the file"
+			elseif type(dl) ~= "table" or dl.Success ~= true then
+				reason = "the download didn't complete"
 			else
 				local got = tonumber(FileSystem.GetFileSize(tmpAbs)) or -1
 				if got == f.size then return tmpAbs end
 				reason = string.format("only %s of %s arrived", formatSize(got), formatSize(f.size))
 			end
-			log(string.format("File %d (%s) attempt %d failed: %s", i, f.rel, attempt, reason))
-			FileSystem.DeleteFile(tmpAbs)
+			log(string.format("File %d (%s) attempt %d failed: %s. Aurora returned %s. B-press flag set: %s",
+				i, f.rel, attempt, reason, describe(dl), tostring(Script.IsCanceled())))
+			pcall(FileSystem.DeleteFile, tmpAbs)
 		end
 		return nil, reason
 	end
@@ -335,8 +391,17 @@ local function installJob(jobId, title)
 
 			local tmpAbs, reason = fetch(i, f)
 			if tmpAbs == nil then
-				message("Install", string.format("Couldn't get file %d of %d from the PC (%s).\n\n" ..
-					"Run the install again from 'Downloads on PC' to resume. Details are in VimmBrowser.log.", i, #files, reason))
+				if Script.IsCanceled() then
+					-- Aurora is still holding an earlier B press, and while it does, downloads get cut off.
+					message("Install paused",
+						"Aurora is still holding the B button press from earlier, and that stops downloads.\n\n" ..
+						"Close Vimm Browser and open it again: it will offer to install " .. title ..
+						" and carry on from file " .. i .. ". Files already copied are kept.")
+				else
+					message("Install", string.format("Couldn't get file %d of %d from the PC (%s).\n\n" ..
+						"Run the install again from 'Downloads on PC' to resume. Files already copied are kept.\n\n" ..
+						"Details are on your PC in VimmBridgeData\\vimmbridge.log.", i, #files, reason))
+				end
 				return false
 			end
 
@@ -349,7 +414,7 @@ local function installJob(jobId, title)
 			end
 			if not moved then
 				log("Couldn't write " .. f.dest)
-				message("Install", "Couldn't write to:\n" .. f.dest .. "\n\nIs the drive full? Details are in VimmBrowser.log.")
+				message("Install", "Couldn't write to:\n" .. f.dest .. "\n\nIs the drive full? Details are on your PC in VimmBridgeData\\vimmbridge.log.")
 				return false
 			end
 			log(string.format("File %d of %d installed: %s", i, #files, f.rel))
@@ -362,7 +427,7 @@ local function installJob(jobId, title)
 	log("Install complete: " .. title)
 	refreshNeeded = true
 	pcall(FileSystem.DeleteDirectory, Script.GetBasePath() .. DOWNLOADS_REL)
-	pcall(Script.SetRefreshListOnExit, true)
+	refreshGameListOnExit()
 	pcall(Script.SetStatus, "Installed " .. title)
 	pcall(Script.SetProgress, 100)
 	if cfg.removeAfterInstall == "1" then
@@ -425,6 +490,51 @@ local function waitForJob(jobId)
 end
 
 -- ---------------------------------------------------------------------------
+-- Downloading in the background
+-- ---------------------------------------------------------------------------
+
+local offered = {}   -- finished downloads already offered during this visit to the script
+
+-- Right after a download starts: go back to using the Xbox, or watch it here.
+local function afterStart(jobId, title)
+	local r = Script.ShowMessageBox("Download started",
+		title .. " is downloading on your PC.\n\n" ..
+		"You can carry on using your Xbox now: browse, play a game, or close this script.\n\n" ..
+		"Keep an eye on the PC: the VimmBridge window says READY when it's done. Then open Vimm Browser and it will offer to install it.",
+		"Keep using my Xbox", "Watch progress here")
+	if r ~= nil and not r.Canceled and r.Button == 2 then
+		if waitForJob(jobId) then
+			offered[jobId] = true
+			installJob(jobId, title)
+		end
+	end
+end
+
+-- Offers to install anything that finished downloading, and reports failures.
+-- Runs when the script opens and each time you move between menus.
+local function checkFinished()
+	local res = api("/x/jobs")
+	if res == nil or res.status ~= "OK" then return end
+	for _, row in ipairs(res.rows) do
+		local j = parseJob(row)
+		if j.state == "ready" and not offered[j.id] then
+			offered[j.id] = true
+			log("Offering install of " .. j.title)
+			if confirm("Download complete",
+				j.title .. " is downloaded and ready to install on " .. cfg.drive .. ".\n\nInstall it now?",
+				"OK", "Not right now") then
+				installJob(j.id, j.title, true)
+			end
+		elseif j.state == "failed" and not offered[j.id] then
+			offered[j.id] = true
+			if confirm("Download failed", j.title .. "\n\n" .. j.msg, "Remove from list", "Keep it") then
+				api("/x/remove?id=" .. j.id)
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------------------------
 -- Game page: pick a version/disc and download it
 -- ---------------------------------------------------------------------------
 
@@ -455,8 +565,7 @@ local function openGame(system, gameId, listTitle)
 			end
 			local s = call("/x/start?id=" .. gameId .. "&media=-1&system=" .. urlEncode(system) .. "&title=" .. urlEncode(listTitle))
 			if s == nil or s.rows[1] == nil then return end
-			local jobId = s.rows[1][1]
-			if waitForJob(jobId) then installJob(jobId, listTitle) end
+			afterStart(s.rows[1][1], listTitle)
 			return
 		end
 	end
@@ -482,17 +591,14 @@ local function openGame(system, gameId, listTitle)
 	if not confirm("Download " .. title,
 		m.label .. "\nSize: " .. (m.size ~= "" and m.size or "unknown") ..
 		"\n\nThe PC downloads and prepares it, then this Xbox installs it to " .. cfg.drive ..
-		".\nYou can press B while it downloads; it keeps going on the PC.",
+		".\nYou can keep using your Xbox while it downloads.",
 		"Download", "Cancel") then
 		return
 	end
 
 	local s = call("/x/start?id=" .. gameId .. "&media=" .. m.index .. "&system=" .. urlEncode(system))
 	if s == nil or s.rows[1] == nil then return end
-	local jobId = s.rows[1][1]
-
-	local ok = waitForJob(jobId)
-	if ok then installJob(jobId, title) end
+	afterStart(s.rows[1][1], title)
 end
 
 -- ---------------------------------------------------------------------------
@@ -530,6 +636,7 @@ local function showGameList(system, heading, pathFor)
 
 		local title = heading
 		if page > 1 or res.more then title = heading .. "  (page " .. page .. ")" end
+		checkFinished()
 		local pick = popup(title, "No games found", labels)
 		if pick == nil then return end
 
@@ -549,6 +656,7 @@ local SECTIONS = { "#", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "
 
 local function browse(system)
 	while true do
+		checkFinished()
 		local pick = popup(system.label .. ": pick a letter", "", SECTIONS)
 		if pick == nil then return end
 		local section = SECTIONS[pick]
@@ -586,6 +694,7 @@ local function downloadsOnPc()
 		local pick = popup("Downloads on PC", "Nothing downloaded yet", labels)
 		if pick == nil then return end
 		local j = jobs[pick]
+		offered[j.id] = true
 
 		if j.state == "ready" then
 			local r = Script.ShowMessageBox(j.title, j.label .. "\n\n" .. j.msg, "Install to Xbox", "Delete from PC", "Back")
@@ -685,7 +794,6 @@ local function loadSystems()
 end
 
 local function run()
-	loadConfig()
 	if cfg.server == "" then
 		message("Welcome to Vimm Browser",
 			"This script needs the VimmBridge app running on a PC on your network.\n\n" ..
@@ -718,27 +826,43 @@ local function run()
 
 		Script.SetStatus("")
 		Script.SetProgress(0)
+		checkFinished()
 		local pick = popup("Vimm Browser", "", items)
 		if pick == nil then break end
 		actions[pick]()
 	end
 
 	if refreshNeeded then
-		Script.SetRefreshListOnExit(true)
+		refreshGameListOnExit()
 	end
 end
 
+local function captureError(e)
+	local trace = ""
+	if debug ~= nil and debug.traceback ~= nil then
+		local ok, t = pcall(debug.traceback, tostring(e), 2)
+		if ok and type(t) == "string" then trace = t end
+	end
+	return { msg = tostring(e), trace = trace }
+end
+
 function main()
-	log("Vimm Browser started")
-	local ok, err = pcall(run)
+	local ok, err = xpcall(function()
+		loadConfig()
+		log("Vimm Browser " .. tostring(scriptVersion) .. " started (Lua: " .. tostring(_VERSION) .. ")")
+		run()
+	end, captureError)
 	if not ok then
-		log("SCRIPT ERROR: " .. tostring(err))
-		Script.ShowMessageBox("Vimm Browser hit a problem",
-			tostring(err) .. "\n\nYour downloads on the PC are safe. This is saved in VimmBrowser.log in the script's folder; send that file along if it keeps happening.",
+		log("SCRIPT ERROR: " .. err.msg)
+		for line in string.gmatch(err.trace, "[^\n]+") do log("    " .. line) end
+		pcall(Script.ShowMessageBox, "Vimm Browser hit a problem",
+			err.msg .. "\n\nYour downloads on the PC are safe.\n\n" ..
+			"The details are saved on your PC in VimmBridgeData\\vimmbridge.log (inside the VimmBridge folder), " ..
+			"and on the Xbox in " .. logPath(),
 			"OK")
 	end
 	if refreshNeeded then
-		pcall(Script.SetRefreshListOnExit, true)
+		refreshGameListOnExit()
 	end
 	log("Vimm Browser closed")
 end
