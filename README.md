@@ -102,6 +102,34 @@ If an original Xbox game doesn't show up in Aurora after installing, check that 
 
 **How the download percentage is known:** in Manual mode your browser does the download, so VimmBridge reads the archive's own header as soon as the first bytes arrive. A .7z gives its exact size, and a .zip gives a close estimate. If neither is available (rare), you see how much has downloaded but no percentage.
 
+### Choosing the emulator (xefu) for each original Xbox game
+
+The 360's original Xbox emulator comes in several versions (`xefu.xex` through `xefu7b.xex`, the Xbox One builds `xefu2019` / `xefu2021a-c`, and the Config Loader `xefu7`). Games run best on different ones, but the console uses one setting for all of them. The **Xefu Spoof** script switches that setting. 
+
+1. Run **Xefu Spoof** (Back → Scripts → Xefu Spoof). It does its usual checks and backup first.
+2. It asks **Which game are you playing?** and lists every original Xbox game installed as a package on any drive, by name. Choose *not listed* to go straight to the normal list.
+3. Xefu Spoof's usual list appears, with the **recommended version for that game at the top**, along with the reason, so pressing A takes it. The same version is marked "(recommended for this game)" further down, and everything else is still there to pick instead.
+4. Start the game from Aurora as usual.
+
+The setting stays until you change it, so run Xefu Spoof whenever you switch to a different original Xbox game.
+
+#### Plugins off for original Xbox games
+
+On some consoles original Xbox games stop with **"fatal crash intercepted"** while any Dashlaunch plugin is loaded. Plugins load once, when the console starts, so Xefu Spoof can restart the console without them:
+
+1. After you pick the xefu, if `launch.ini` lists plugins, Xefu Spoof offers **Restart without plugins**. It saves your `launch.ini` as `launch_with_plugins.ini` next to it, blanks the `pluginN =` lines (nothing else changes), and restarts the console. Then you can start the game from Aurora.
+2. While plugins are off, Xefu Spoof opens with **Plugins are off**. Choose **Pick a game** to set up another original Xbox game; no restart is needed.
+3. When you're done, run Xefu Spoof and choose **Plugins on + restart**, or **Plugins on at next start** to have them back the next time you turn the console on. The plugin lines are copied back from `launch_with_plugins.ini`, which is then deleted. Any other setting you changed in Dashlaunch meanwhile is kept.
+
+If anything goes wrong, your full original is `launch_with_plugins.ini` in the root of the drive holding `launch.ini` (usually the hard drive). Rename it to `launch.ini` over FTP to put everything back. Xefu Spoof uses the `launch.ini` Dashlaunch uses: on a USB drive if there is one, otherwise the hard drive.
+
+**Installing it:** copy the whole `XefuSpoof` folder over `Hdd1:\Aurora\User\Scripts\Utility\XefuSpoof\`. 
+
+- **Where the recommendations come from:** `XefuList.lua`, 567 games by Title ID. It comes from NetDisc360's list (MIT license, see `XefuList-LICENSE.txt`), which was built from the ConsoleMods compatibility list (October 2026). A game is given a version only when that version runs it at least "in-game" and better than the console's default; games not on the list are recommended the default. If the recommended version isn't on your console, the top entry says so and offers the default.
+- **What it needs:** the xefu files from the Hacked Xefu Pack in `Hddx:\Compatibility`, as before. Games recommended "xefu7 with Config Loader" also need the pack's game configs installed as the pack describes.
+- **What else changed in Xefu Spoof:** apart from the game question, the recommendations and the plugin switch, the notification names the game. Xefu Spoof's generic "(recommended)" on the Config Loader entry only appears when no game is chosen. The parental-control check no longer stops the script if it can't read its file. Switching works exactly as before.
+- **Why it isn't fully automatic:** picking the emulator at the moment you launch a game from Aurora's own list would need a console plugin hooked into the emulator start-up. Aurora scripts can't run at launch time.
+
 ## Configuration (`VimmBridge-win/appsettings.json`)
 
 | Setting | Default | Meaning |
@@ -128,8 +156,10 @@ If an original Xbox game doesn't show up in Aurora after installing, check that 
 | Xbox says it can't reach VimmBridge | Same network? Correct IP? Firewall allowing port 8360? Use *Settings → Test connection*. Try opening `http://<pc-ip>:8360` from a phone. |
 | The human check fails when you tick it | Make sure `Browser.Mode` is `Manual` (an automated browser always fails it). Then try in a normal Edge window with no VPN, and with extensions such as ad blockers paused for vimm.net. |
 | Xbox stuck on "Waiting for you on the PC" after the download finished | Your browser saves somewhere other than your Downloads folder. Set `Browser.DownloadsFolder` to that folder. Only .7z, .zip, .rar and .iso files are picked up. |
+| Original Xbox game shows "fatal crash intercepted" | A Dashlaunch plugin is loaded. Run Xefu Spoofer and choose **Restart without plugins** after picking the xefu (see *Plugins off for original Xbox games*). |
 | The game page didn't open on the PC | Check `Browser.OpenWith` (`msedge` needs Edge installed), or set it to `""` for your default browser. |
 | Vimm won't start a second download | Vimm allows one download at a time per connection. Let the current one finish first. |
+| `==> PROBLEM: … isn't iso2god-rs`, or "iso2god finished without writing anything" | The file in `tools` is a different program, often the older Iso2God Windows app. Replace it with iso2god-rs 1.6.0 or newer, renamed to `iso2god.exe`, and restart VimmBridge. Disc downloads are refused until it's fixed, so no time is wasted downloading. |
 | "iso2god wasn't found on the PC" | Put iso2god in `VimmBridge-win/tools/` and restart VimmBridge. The job fails before downloading, so no time is lost. |
 | Game installed but not in Aurora | Add `Content\0000000000000000` as a scan path (setup step 3), then rescan. |
 | "Install paused: Aurora is still holding the B button press" | Pressing B on a progress screen can stay "held" for the rest of that script session, and downloads get cut off while it is. Close Vimm Browser and open it again; it offers the install and carries on where it stopped. |
